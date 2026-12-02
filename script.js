@@ -17,11 +17,13 @@
   let lastFrame = Date.now();
   let cursorTimers = [];
   let renderedCursorCount = -1;
+  let renderedOwnedKey = '';
 
   const cookieCountEl = document.getElementById('cookie-count');
   const cookiesPerSecondEl = document.getElementById('cookies-per-second');
   const shopListEl = document.getElementById('shop-list');
   const cursorLayerEl = document.getElementById('cursor-layer');
+  const ownedBuildingsEl = document.getElementById('owned-buildings');
   const resetButton = document.getElementById('reset-button');
   const cookieButton = document.getElementById('cookie-button');
   const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
@@ -43,24 +45,17 @@
   }
 
   function freshState() {
-    return {
-      cookies: 0,
-      totalBaked: 0,
-      buildings: Object.fromEntries(buildings.map((item) => [item.id, 0]))
-    };
+    return { cookies: 0, totalBaked: 0, buildings: Object.fromEntries(buildings.map((item) => [item.id, 0])) };
   }
 
   function loadGame() {
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
       if (!saved || typeof saved !== 'object') return freshState();
-
       const loaded = freshState();
       loaded.cookies = Math.max(0, Number(saved.cookies) || 0);
       loaded.totalBaked = Math.max(loaded.cookies, Number(saved.totalBaked) || 0);
-      for (const item of buildings) {
-        loaded.buildings[item.id] = Math.max(0, Math.floor(Number(saved.buildings?.[item.id]) || 0));
-      }
+      for (const item of buildings) loaded.buildings[item.id] = Math.max(0, Math.floor(Number(saved.buildings?.[item.id]) || 0));
       return loaded;
     } catch {
       return freshState();
@@ -68,11 +63,7 @@
   }
 
   function saveGame() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    } catch {
-      // The game remains playable if browser storage is unavailable.
-    }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
   }
 
   function buyPrice(item) {
@@ -81,20 +72,15 @@
 
   function renderCursors() {
     const count = state.buildings.cursor || 0;
-    // Keep existing cursor elements between game ticks so their tap animations can finish.
     if (count === renderedCursorCount) return;
-
     const fragment = document.createDocumentFragment();
     const maxPerRing = 10;
-    const firstRadius = 126;
-    const ringGap = 48;
-
     for (let index = 0; index < count; index += 1) {
       const ring = Math.floor(index / maxPerRing);
-      const positionInRing = index % maxPerRing;
-      const countInRing = Math.min(maxPerRing, count - ring * maxPerRing);
-      const angle = -Math.PI / 2 + (Math.PI * 2 * positionInRing) / countInRing;
-      const radius = firstRadius + ring * ringGap;
+      const position = index % maxPerRing;
+      const countOnRing = Math.min(maxPerRing, count - ring * maxPerRing);
+      const angle = -Math.PI / 2 + (Math.PI * 2 * position) / countOnRing;
+      const radius = 126 + ring * 48;
       const marker = document.createElement('span');
       marker.className = 'cursor-marker';
       marker.dataset.cursorIndex = String(index);
@@ -104,9 +90,28 @@
       marker.innerHTML = '<span class="cursor-hand">👆</span><span class="cursor-number">+1</span>';
       fragment.appendChild(marker);
     }
-
     cursorLayerEl.replaceChildren(fragment);
     renderedCursorCount = count;
+  }
+
+  // Show every owned non-cursor building in rows just above and to the right of the cookie.
+  function renderOwnedBuildings() {
+    const owned = buildings.filter((item) => item.id !== 'cursor')
+      .flatMap((item) => Array.from({ length: state.buildings[item.id] || 0 }, () => item));
+    const key = owned.map((item) => item.id).join('|');
+    if (key === renderedOwnedKey) return;
+
+    const fragment = document.createDocumentFragment();
+    for (const item of owned) {
+      const icon = document.createElement('span');
+      icon.className = `owned-building owned-building-${item.id}`;
+      icon.textContent = item.icon;
+      icon.title = item.name;
+      icon.setAttribute('aria-label', item.name);
+      fragment.appendChild(icon);
+    }
+    ownedBuildingsEl.replaceChildren(fragment);
+    renderedOwnedKey = key;
   }
 
   function showManualClickNumber() {
@@ -114,7 +119,6 @@
     number.className = 'cursor-number manual-click-number';
     number.textContent = '+1';
     cursorLayerEl.appendChild(number);
-
     if (typeof number.animate === 'function') {
       const animation = number.animate([
         { opacity: 0, transform: 'translate(-50%, 8px) scale(.8)' },
@@ -131,18 +135,7 @@
     shopListEl.innerHTML = buildings.map((item) => {
       const price = buyPrice(item);
       const count = state.buildings[item.id] || 0;
-      const disabled = state.cookies < price ? 'disabled' : '';
-
-      return `
-        <button class="shop-item" type="button" data-building="${item.id}" ${disabled} aria-label="Buy ${item.name} for ${formatNumber(price)} cookies">
-          <span class="shop-thumb" aria-hidden="true">${item.icon}</span>
-          <span class="shop-body">
-            <span class="shop-name">${item.name} - <span class="cookie-price">🍪 ${formatNumber(price)}</span></span>
-            <span class="shop-desc">${item.description}</span>
-          </span>
-          <span class="shop-count" aria-label="Owned: ${count}">${count}</span>
-        </button>
-      `;
+      return `<button class="shop-item" type="button" data-building="${item.id}" ${state.cookies < price ? 'disabled' : ''} aria-label="Buy ${item.name} for ${formatNumber(price)} cookies"><span class="shop-thumb" aria-hidden="true">${item.icon}</span><span class="shop-body"><span class="shop-name">${item.name} - <span class="cookie-price">🍪 ${formatNumber(price)}</span></span><span class="shop-desc">${item.description}</span></span><span class="shop-count" aria-label="Owned: ${count}">${count}</span></button>`;
     }).join('');
   }
 
@@ -151,18 +144,17 @@
     cookiesPerSecondEl.textContent = formatNumber(getCps());
     renderShop();
     renderCursors();
+    renderOwnedBuildings();
   }
 
   function addCursorCookie(cursorIndex) {
     state.cookies += 1;
     state.totalBaked += 1;
-
     const marker = cursorLayerEl.querySelector(`[data-cursor-index="${cursorIndex}"]`);
     const number = marker?.querySelector('.cursor-number');
     if (marker && number) {
       marker.classList.remove('clicking');
       number.classList.remove('pop');
-      // Restart both animations even when this cursor clicks again quickly.
       void marker.offsetWidth;
       marker.classList.add('clicking');
       number.classList.add('pop');
@@ -173,11 +165,7 @@
     const count = state.buildings.cursor || 0;
     const now = Date.now();
     cursorTimers.length = count;
-
-    // Spread clicks evenly across each five-second cycle, so cursors click one after another.
-    for (let index = 0; index < count; index += 1) {
-      cursorTimers[index] = now + (5000 * (index + 1)) / count;
-    }
+    for (let index = 0; index < count; index += 1) cursorTimers[index] = now + (5000 * (index + 1)) / count;
   }
 
   cookieButton.addEventListener('click', () => {
@@ -193,7 +181,6 @@
     if (!button) return;
     const item = buildings.find((entry) => entry.id === button.dataset.building);
     if (!item) return;
-
     const price = buyPrice(item);
     if (state.cookies < price) return;
     state.cookies -= price;
@@ -208,6 +195,7 @@
     Object.assign(state, freshState());
     cursorTimers = [];
     renderedCursorCount = -1;
+    renderedOwnedKey = '';
     render();
     saveGame();
   });
@@ -216,18 +204,25 @@
     const now = Date.now();
     const elapsed = Math.min((now - lastFrame) / 1000, 5);
     lastFrame = now;
-
     const passiveCookies = getNonCursorCps() * elapsed;
     state.cookies += passiveCookies;
     state.totalBaked += passiveCookies;
-
     for (let index = 0; index < cursorTimers.length; index += 1) {
       while (cursorTimers[index] <= now) {
-        addCursorCookie(index);
+        state.cookies += 1;
+        state.totalBaked += 1;
+        const marker = cursorLayerEl.querySelector(`[data-cursor-index="${index}"]`);
+        const number = marker?.querySelector('.cursor-number');
+        if (marker && number) {
+          marker.classList.remove('clicking');
+          number.classList.remove('pop');
+          void marker.offsetWidth;
+          marker.classList.add('clicking');
+          number.classList.add('pop');
+        }
         cursorTimers[index] += 5000;
       }
     }
-
     render();
   }, 250);
 

@@ -11,29 +11,15 @@
     <div class="game-shell">
       <aside class="left-panel">
         <div class="cookie-counter" id="cookie-count">0</div>
-
         <div class="panel-tools">
-          <div class="stat-row">
-            <span>cookies/second :</span>
-            <span class="red" id="cookies-per-second">0</span>
-          </div>
+          <div class="stat-row"><span>cookies/second :</span><span class="red" id="cookies-per-second">0</span></div>
           <button type="button" class="text-button">Export save</button>
           <button type="button" class="text-button">Import save</button>
           <button type="button" class="text-button" id="reset-button">Reset</button>
-          <div class="stat-row compact">
-            <span>Numbers On</span>
-            <input type="checkbox" checked />
-          </div>
-          <div class="stat-row compact">
-            <span>Flashing</span>
-            <input type="checkbox" />
-          </div>
-          <div class="stat-row compact running">
-            <span>running</span>
-            <span class="red" id="runtime">v.0.1251</span>
-          </div>
+          <div class="stat-row compact"><span>Numbers On</span><input type="checkbox" checked /></div>
+          <div class="stat-row compact"><span>Flashing</span><input type="checkbox" /></div>
+          <div class="stat-row compact running"><span>running</span><span class="red" id="runtime">v.0.1251</span></div>
         </div>
-
         <div class="log-box">
           <div class="log-entry"><span class="date">06/09/2013</span><span class="time">0:126</span></div>
           <div class="log-entry log-mute">-technical fixes</div>
@@ -60,14 +46,18 @@
         <div class="speech-bubble">You feel like making cookies.<br />But nobody wants to eat your cookies.</div>
         <button type="button" class="cookie-button" id="cookie-button" aria-label="Make cookie">
           <span class="cookie-shadow"></span>
-          <img class="cookie-image" src="https://orteil.dashnet.org/cookieclicker/img/perfectCookie.png" alt="" draggable="false" />
+          <span class="cookie-body" aria-hidden="true">
+            <span class="chip chip-1"></span><span class="chip chip-2"></span>
+            <span class="chip chip-3"></span><span class="chip chip-4"></span>
+            <span class="chip chip-5"></span><span class="chip chip-6"></span>
+            <span class="chip chip-7"></span><span class="chip chip-8"></span>
+          </span>
         </button>
+        <div class="owned-buildings" id="owned-buildings" aria-label="Gekaufte Gebäude"></div>
         <div class="cursor-layer" id="cursor-layer" aria-hidden="true"></div>
       </main>
 
-      <aside class="right-panel">
-        <div class="shop-list" id="shop-list"></div>
-      </aside>
+      <aside class="right-panel"><div class="shop-list" id="shop-list"></div></aside>
     </div>
   </body>
 </html>
